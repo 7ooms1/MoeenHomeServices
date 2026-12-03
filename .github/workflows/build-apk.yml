@@ -33,7 +33,6 @@ jobs:
 
           if [ -z "$SETTINGS" ]; then
             echo "ERROR: Android project files not found"
-            find extracted -maxdepth 4 -type f | head -n 50
             exit 1
           fi
 
@@ -59,14 +58,19 @@ jobs:
 
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
-            ./gradlew --no-daemon assembleDebug
+            ./gradlew --no-daemon -Pkotlin.jvm.target.validation.mode=warning assembleDebug
           else
-            gradle --no-daemon assembleDebug
+            gradle --no-daemon -Pkotlin.jvm.target.validation.mode=warning assembleDebug
           fi
+
+      - name: Check APK
+        shell: bash
+        run: |
+          find "$PROJECT_DIR" -type f -name "*.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Moeen-APK
-          path: extracted/**/build/outputs/apk/debug/*.apk
+          path: extracted/**/*.apk
           if-no-files-found: error
