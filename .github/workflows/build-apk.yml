@@ -4,17 +4,17 @@ name: Build Moeen APK
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Download project files
+      - name: Checkout project
         uses: actions/checkout@v4
 
-      - name: Unzip Android project
+      - name: Extract project ZIP
         run: |
           mkdir extracted
           ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
@@ -23,12 +23,13 @@ jobs:
             exit 1
           fi
           unzip -q "$ZIP_FILE" -d extracted
-          PROJECT_DIR=$(dirname "$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)")
-          if [ -z "$PROJECT_DIR" ] || [ "$PROJECT_DIR" = "extracted" ]; then
+          SETTINGS=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
+          if [ -z "$SETTINGS" ]; then
             echo "Android project files not found"
             exit 1
           fi
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -44,17 +45,9 @@ jobs:
       - name: Build APK
         run: gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
 
-      - name: Find APK
-        run: |
-          APK=$(find "$PROJECT_DIR" -path "*/build/outputs/apk/debug/*.apk" | head -n 1)
-          if [ -z "$APK" ]; then
-            echo "APK not found"
-            exit 1
-          fi
-          echo "APK_PATH=$APK" >> $GITHUB_ENV
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Moeen-APK
-          path: ${{ env.APK_PATH }}
+          path: extracted/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
